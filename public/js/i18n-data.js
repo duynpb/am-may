@@ -16,6 +16,7 @@ import PART14 from './i18n-data14.js';
 import PART15 from './i18n-data15.js';
 import PART16 from './i18n-data16.js';
 import PART17 from './i18n-data17.js';
+import PART18 from './i18n-data18.js';
 const D = {
   // ---------- Khung trang, nút chính ----------
   'Am Mây — Chùa trực tuyến': ['Am Mây — Online Pagoda', '云庵 — 线上寺院', 'Am Mây — Online-Pagode'],
@@ -171,5 +172,6 @@ const D = {
   ...PART15,
   ...PART16,
   ...PART17,
+  ...PART18,
 };
 export default D;

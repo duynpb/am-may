@@ -319,6 +319,16 @@ export const PAGODAS = [
   { id: 'linhsondl', name: 'Chùa Linh Sơn (Đà Lạt)', prov: 'Lâm Đồng', lat: 11.9503, lon: 108.437, built: 'linhsondl' },
   { id: 'vanhanh', name: 'Thiền viện Vạn Hạnh', prov: 'Lâm Đồng', lat: 11.964, lon: 108.4436, built: 'vanhanh' },
 
+  { id: 'quangduc', name: 'Chùa Quảng Đức (Tánh Linh)', prov: 'Lâm Đồng', old: 'Bình Thuận', lat: 11.0919, lon: 107.721, built: 'quangduc' },
+  { id: 'buuson', name: 'Chùa Bửu Sơn', prov: 'Lâm Đồng', old: 'Bình Thuận', lat: 10.9366, lon: 108.1459, built: 'buuson' },
+  { id: 'vanthien', name: 'Chùa Vạn Thiện', prov: 'Lâm Đồng', old: 'Bình Thuận', lat: 10.9361, lon: 108.108, built: 'vanthien' },
+  { id: 'phathoc', name: 'Chùa Phật Học (Phan Thiết)', prov: 'Lâm Đồng', old: 'Bình Thuận', lat: 10.9238, lon: 108.095, built: 'phathoc' },
+  { id: 'ngamison', name: 'Chùa Nga Mi Sơn', prov: 'Lâm Đồng', old: 'Bình Thuận', lat: 10.8882, lon: 108.0024, built: 'ngamison' },
+  { id: 'kimson', name: 'Chùa Kim Sơn', prov: 'Lâm Đồng', old: 'Bình Thuận', lat: 10.8449, lon: 107.8395, built: 'kimson' },
+  { id: 'phaphoi', name: 'Chùa Pháp Hội', prov: 'Lâm Đồng', old: 'Bình Thuận', lat: 10.6747, lon: 107.7553, built: 'phaphoi' },
+  { id: 'linhquangpq', name: 'Chùa Linh Quang (Phú Quý)', prov: 'Đặc khu Phú Quý, Lâm Đồng', old: 'Bình Thuận', lat: 10.5104, lon: 108.9449, built: 'linhquangpq' },
+  { id: 'lienhoapq', name: 'Chùa Liên Hoa (Phú Quý)', prov: 'Đặc khu Phú Quý, Lâm Đồng', old: 'Bình Thuận', lat: 10.5053, lon: 108.9519, built: 'lienhoapq' },
+
   // Miền Nam
   { id: 'vinhnghiem', name: 'Chùa Vĩnh Nghiêm', prov: 'TP. Hồ Chí Minh', lat: 10.7904, lon: 106.6824, built: 'vinhnghiem' },
   { id: 'giaclam', name: 'Chùa Giác Lâm', prov: 'TP. Hồ Chí Minh', lat: 10.7783, lon: 106.6492, built: 'giaclam' },
