@@ -459,6 +459,9 @@ button.pill:hover, .icon-btn:hover { background: var(--glass-hover); }
 .shelf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .shelf-card { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 14px; border-radius: 16px; background: rgba(156, 116, 48, 0.08); border: 1px solid rgba(156, 116, 48, 0.18); color: var(--ink); }
 .shelf-card:hover { background: rgba(156, 116, 48, 0.16); }
+a.shelf-card { text-decoration: none; cursor: pointer; }
+.shelf-ext { grid-column: 1 / -1; background: rgba(60, 100, 160, 0.1); border-color: rgba(60, 100, 160, 0.3); }
+.shelf-ext:hover { background: rgba(60, 100, 160, 0.18); }
 .shelf-card b { font-size: 15px; }
 .shelf-card small { font-size: 12.5px; color: var(--ink-muted); line-height: 1.45; }
 .shelf-ico { font-size: 26px; }

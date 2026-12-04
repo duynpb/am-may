@@ -200,7 +200,12 @@ export function createLearn({ openModal, closeModal, toast, setBoard }) {
         h('button', { class: 'shelf-card', onclick: () => { closeModal(shelfModal); openBoard(key, id); } },
           h('span', { class: 'shelf-ico', text: m.icon }),
           h('b', { text: m.name }),
-          h('small', { text: m.desc })))),
+          h('small', { text: m.desc }))),
+        // phòng tiếng Đức: thêm lối sang ứng dụng Deutschli để học chuyên sâu hơn (mở ở tab mới)
+        ...(key === 'de' ? [h('a', { class: 'shelf-card shelf-ext', href: 'https://deutschli.vercel.app/', target: '_blank', rel: 'noopener noreferrer' },
+          h('span', { class: 'shelf-ico', text: '🇩🇪' }),
+          h('b', { text: 'Học chuyên sâu · Deutschli' }),
+          h('small', { text: 'Mở ứng dụng Deutschli ở tab mới để học tiếng Đức chuyên sâu hơn ↗' }))] : [])),
     );
     openModal('#modal-shelf');
   }
