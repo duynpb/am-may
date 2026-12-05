@@ -1,6 +1,8 @@
 // Trang khu Tam Chúc: đi dạo bờ hồ, qua cổng Tam Quan vào sân lớn, gặp mọi người cùng phòng.
 // Dùng chung nhân vật, kết nối mạng, âm thanh, pháp danh và điểm phước với khu Am Mây.
 import { lang, LANGS, setLang } from '../i18n.js'; // nạp trước để tự dịch chữ trên trang
+import { enableMapPan } from '../mappan.js';
+import { createCalendar } from '../calendar.js';
 import * as THREE from 'three';
 import { buildTamChuc, groundY, WALK_AREAS, ROUND_OBSTACLES, SPAWN, LAND, BOARD, BOATS, PIER, PILLAR_POS, TERRACES, STAIRS, PLAZA, SUTRA_GARDEN, SHORE, GATE, CAULDRON } from './world.js';
 import { PILLARS } from './sutras.js';
@@ -445,7 +447,7 @@ function quickTravel(p) {
 // bản đồ nằm ngang: bên trái là hồ, bên phải là sườn núi với ba điện
 const SVGNS = 'http://www.w3.org/2000/svg';
 const mapU = (z) => 90 - z, mapV = (x) => x;
-let mapMe = null, mapOthers = null, mapOpen = false;
+let mapMe = null, mapOthers = null, mapOpen = false, mapPan = null;
 function buildMap() {
   const svg = $('#map-svg');
   if (svg.childElementCount) return;
@@ -519,6 +521,8 @@ $('#btn-map').addEventListener('click', () => {
   mapOpen = true;
   updateMap();
   openModal('#modal-map');
+  mapPan ||= enableMapPan($('#map-scroll'), $('#map-svg'));
+  requestAnimationFrame(() => mapPan.centerOn(mapU(player.pos.z), mapV(player.pos.x)));
 });
 $('#modal-map').addEventListener('transitionend', () => (mapOpen = $('#modal-map').classList.contains('show')));
 

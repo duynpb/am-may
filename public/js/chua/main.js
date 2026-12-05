@@ -2,6 +2,7 @@
 // Mỗi chùa có một file cảnh riêng (SITE); phần đi lại, mạng nhiều người, chắp tay, lạy Phật, thắp nhang,
 // công đức, tràng hạt, tụng kinh, bản đồ khu, nhìn toàn cảnh… dùng chung ở đây (cùng cách làm với khu Tam Chúc).
 import { lang, LANGS, setLang } from '../i18n.js'; // nạp trước để tự dịch chữ trên trang
+import { enableMapPan } from '../mappan.js';
 import * as THREE from 'three';
 import { Avatar, ROBES } from '../avatar.js';
 import { SANDAL_COLORS } from '../sandals.js';
@@ -728,7 +729,7 @@ function quickTravel(p) {
   toast(`Bạn đang ở ${p.name}`, 2600);
 }
 const SVGNS = 'http://www.w3.org/2000/svg';
-let mapMe = null, mapOthers = null, mapOpen = false;
+let mapMe = null, mapOthers = null, mapOpen = false, mapPan = null;
 function buildMap() {
   const svg = $('#map-svg');
   if (svg.childElementCount) return;
@@ -792,6 +793,8 @@ $('#btn-map').addEventListener('click', () => {
   mapOpen = true;
   updateMap();
   openModal('#modal-map');
+  mapPan ||= enableMapPan($('#map-scroll'), $('#map-svg'));
+  requestAnimationFrame(() => mapPan.centerOn(player.pos.x, player.pos.z));
 });
 $('#modal-map').addEventListener('transitionend', () => (mapOpen = $('#modal-map').classList.contains('show')));
 

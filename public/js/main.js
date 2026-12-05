@@ -1,4 +1,5 @@
 import { lang, LANGS, setLang } from './i18n.js'; // nạp trước để tự dịch chữ trên trang
+import { enableMapPan } from './mappan.js';
 import * as THREE from 'three';
 import { buildWorld, HALL, BUDDHA, ENTRANCE, COURTYARD, PORCH, TOWER, GATE, WALK_AREAS, CORRIDOR, WELL, BELLTOWER, BELL_LOFT, ZEN_LOFT, NGOA, STUDY, UP, PEAK, QAHALL, TERRACE, STAIRS, TAMTHE, FALLS, groundY } from './world.js';
 import { Avatar, ROBES } from './avatar.js';
@@ -1882,7 +1883,7 @@ async function quickTravel(p) {
 const SVGNS = 'http://www.w3.org/2000/svg';
 const mapU = (z) => 100 - z, mapV = (x) => x;
 let mapOpen = false;
-let mapMe = null, mapOthers = null;
+let mapMe = null, mapOthers = null, mapPan = null;
 function buildMap() {
   const svg = $('#map-svg');
   if (svg.childElementCount) return;
@@ -2044,12 +2045,8 @@ function openMap() {
   updateMap();
   openModal('#modal-map');
   // cuộn bản đồ tới chỗ mình đang đứng
-  requestAnimationFrame(() => {
-    const box = $('#map-scroll'), svg = $('#map-svg'), vb = svg.viewBox.baseVal;
-    const k = svg.clientWidth / vb.width;
-    box.scrollLeft = (mapU(player.pos.z) - vb.x) * k - box.clientWidth / 2;
-    box.scrollTop = (mapV(player.pos.x) - vb.y) * k - box.clientHeight / 2;
-  });
+  mapPan ||= enableMapPan($('#map-scroll'), $('#map-svg'));
+  requestAnimationFrame(() => mapPan.centerOn(mapU(player.pos.z), mapV(player.pos.x)));
 }
 $('#btn-map').addEventListener('click', openMap);
 $('#modal-map').addEventListener('transitionend', () => {
