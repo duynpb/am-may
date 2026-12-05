@@ -90,6 +90,7 @@
     <button class="pill chant-btn zen-track-btn" id="btn-zen-track" hidden title="Đổi bài nhạc thiền">
       <span aria-hidden="true">♪</span><span class="txt"></span>
     </button>
+    <button class="pill chant-btn ride-btn" id="btn-ride" hidden title="Xuống xe">Xuống xe đạp</button>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -159,7 +160,7 @@
       <button type="button" class="ghost vn-open" id="btn-vn">🗺️ Bản đồ Việt Nam — các chùa khắp ba miền</button>
       <div class="map-wrap">
         <div class="map-scroll" id="map-scroll">
-          <svg id="map-svg" class="map-svg" viewBox="-64 -56 260 271" aria-label="Sơ đồ khuôn viên chùa"></svg>
+          <svg id="map-svg" class="map-svg" viewBox="-64 -56 274 275" aria-label="Sơ đồ khuôn viên chùa"></svg>
         </div>
       </div>
       <div id="map-go" class="room-grid"></div>
@@ -280,6 +281,15 @@
         <b>Sổ công đức hôm nay</b>
         <ul id="merit-recent"></ul>
       </div>
+    </div>
+  </div>
+
+  <!-- Đi xích lô / xe ngựa -->
+  <div class="modal" id="modal-ride" hidden role="dialog" aria-modal="true" aria-labelledby="ride-title">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="ride-title">Đi xe</h2><button class="x" data-close aria-label="Đóng">×</button></div>
+      <p class="muted">Chọn nơi muốn đến. Bác sẽ chở bạn tới nơi rồi quay về bến chờ khách. Đang đi mà chạm đất chỗ khác (hoặc bấm "Xuống xe") thì xuống giữa đường.</p>
+      <div class="ride-stops" id="ride-stops"></div>
     </div>
   </div>
 

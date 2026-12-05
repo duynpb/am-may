@@ -308,11 +308,13 @@ wss.on('connection', (ws, req) => {
       // trong chánh điện và ngoài sân (khu Quan Âm)
       // khu Tam Chúc rộng hơn nhiều (hồ, sân lớn, sườn núi)
       const wide = siteOf(roomId) !== 'ammay'; // Tam Chúc và các chùa miền Nam: khu rộng
-      me.x = clamp(m.x, wide ? -260 : -60, wide ? 260 : 210); // tới hết Làng Mây phía đông
+      me.x = clamp(m.x, wide ? -260 : -60, wide ? 260 : 212); // tới hết Làng Mây phía đông
       me.z = clamp(m.z, wide ? -320 : -220, wide ? 320 : 160); // z dưới -100: tầng 2 khu tự học (toạ độ ảo)
       me.seat = Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 128 ? m.seat : null;
       // w: đi nhanh bằng bản đồ — người khác thấy hiện ngay ở chỗ mới
-      broadcast(roomId, { t: 'move', id: me.id, x: me.x, z: me.z, seat: me.seat, w: m.w ? 1 : undefined }, me.id);
+      // ride: đang đi xe đạp / ngồi xích lô / xe ngựa ở Làng Mây
+      const ride = ['bike', 'cyclo', 'cart'].includes(m.ride) ? m.ride : undefined;
+      broadcast(roomId, { t: 'move', id: me.id, x: me.x, z: me.z, seat: me.seat, w: m.w ? 1 : undefined, ride }, me.id);
     } else if (m.t === 'act' && ['gassho', 'bow', 'bell', 'drum', 'incense', 'greatbell', 'wipe'].includes(m.a)) {
       const to = typeof m.to === 'string' ? m.to.slice(0, 12) : undefined;
       const n = m.a === 'incense' ? (m.n === 3 ? 3 : 1) : undefined;

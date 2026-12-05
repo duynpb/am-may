@@ -16,7 +16,8 @@ import { isUp, toReal, toUp } from './study.js';
 import { createCalendar } from './calendar.js';
 import { createVnMap } from './vnmap.js';
 import { DUYEN, createDuyenDialog } from './duyen.js';
-import { VILLAGE, VILLAGE_TASKS, VILLAGE_ROUND, HOUSES, HAYS, yardOf } from './village.js';
+import { VILLAGE, VILLAGE_TASKS, VILLAGE_ROUND, VILLAGE_WATER, HOUSES, HAYS, yardOf } from './village.js';
+import { makeVehicle, VEHICLE_NAMES } from './vehicles.js';
 import { Sound, CHANT_SYLLABLES, vietnameseVoices, ZEN_TRACKS, STUDY_SOUNDS } from './audio.js';
 import { Beads } from './beads.js';
 import { connect, fetchRooms, fetchMerit, ROOMS, SITES, siteRooms, roomUrl } from './net.js';
@@ -316,7 +317,7 @@ const WATER = [
   { x: -9.2, z: 61, rx: 4.3, rz: 16.7 },
   { x: 9.2, z: 61, rx: 4.3, rz: 16.7 },
   { x: 10.9, z: 35.6, rx: 3.05, rz: 2.15 },
-  { x: VILLAGE.pond.x, z: VILLAGE.pond.z, rx: VILLAGE.pond.rx + 0.5, rz: VILLAGE.pond.rz + 0.5 },
+  ...VILLAGE_WATER, // ao vịt, hồ bán nguyệt trước đình làng
 ];
 function keepOutOfWater(a) {
   const p = a.pos;
@@ -1333,6 +1334,7 @@ function wireNet(n) {
     if (!a || a.leaving) return;
     const seat = m.seat != null ? seats[m.seat] : null;
     if (seat) yieldSeat(seat.index);
+    setRemoteRide(a, ['bike', 'cyclo', 'cart'].includes(m.ride) ? m.ride : null);
     // đổi vùng (hoặc đang mang/cởi dép dở) → đi qua thềm cho đúng
     if (m.w) warpPlace(a, m.x, m.z);
     else if (a.script || zoneOfA(a) !== zoneOf(m.z, m.x) || loftOf(a) !== loftAt(m.x, m.z)) crossZone(a, m.x, m.z, seat);
@@ -1571,12 +1573,19 @@ function skipIntro() {
 
 function sendMove() {
   if (!net || intro || player.script) return;
-  const g = player.routeTo ?? player.goal ?? player.pos;
-  net.send({ t: 'move', x: +g.x.toFixed(2), z: +g.z.toFixed(2), seat: player.routeTo?.seat?.index ?? player.goalSeat?.index ?? player.seat ?? null });
+  const g = (player.carrier && player.rideDest) || player.routeTo || player.goal || player.pos;
+  net.send({ t: 'move', x: +g.x.toFixed(2), z: +g.z.toFixed(2), seat: player.routeTo?.seat?.index ?? player.goalSeat?.index ?? player.seat ?? null, ride: riding() ?? undefined });
 }
 
 // ---------- Hành động ----------
 function movePlayerTo(x, z, seat = null) {
+  if (player.carrier) hopOff('Bạn xuống xe giữa đường — cảm ơn bác!');
+  // xe đạp không vào điện, không lên tháp / gác: dựng xe lại rồi đi bộ
+  if (player.bike && (seat || zoneOf(z, x) !== 'out' || loftAt(x, z) || loftOf(player))) {
+    leaveBike();
+    showRideBtn();
+    toast('Dựng xe đạp lại rồi đi bộ vào', 2200);
+  }
   player.routeTo = null;
   if (player.script) {
     // đang mang / cởi dép ở thềm: nhớ chỗ vừa chọn, làm xong sẽ đi tới
@@ -1820,6 +1829,12 @@ const PLACES = [
   { id: 'ngoa', name: 'Tượng Phật nằm', x: NGOA.court.x1 - 0.6, z: NGOA.z, ry: -Math.PI / 2 },
   { id: 'gate', name: 'Cổng Tam Quan', x: 0, z: GATE.plazaZ },
   { id: 'village', name: 'Làng Mây', x: VILLAGE.gate.x - 5, z: VILLAGE.road.z, ry: Math.PI / 2 },
+  { id: 'busstop', name: 'Bến xe đi Làng Mây', x: 65, z: -36.5, ry: Math.PI / 2 },
+  { id: 'dinh', name: 'Đình làng', x: VILLAGE.dinh.x, z: -70, ry: Math.PI },
+  { id: 'market', name: 'Chợ làng', x: 171, z: -78.5, ry: Math.PI / 2 },
+  { id: 'school', name: 'Trường làng', x: 160, z: 70, ry: -Math.PI / 2 },
+  { id: 'clinic', name: 'Trạm xá', x: 173, z: 70, ry: Math.PI / 2 },
+  { id: 'wharf', name: 'Bến nước', x: 168, z: 100, ry: 0 },
 ];
 
 // Hiện ngay ở chỗ mới: tự mang / cởi dép nếu đổi giữa trong và ngoài chánh điện
@@ -1867,6 +1882,7 @@ async function quickTravel(p) {
   pendingExit = null;
   player.queued = null;
   traveling = true;
+  if (riding()) dismount(true);
   await fadeTo(true, `Đang đến ${p.name}…`);
   if (zoneOf(p.z, p.x) === 'in' && player.hasBroom) setBroom(false);
   warpPlace(player, p.x, p.z, p.ry);
@@ -1894,7 +1910,7 @@ function buildMap() {
     return e;
   };
   const rect = (x0, x1, z0, z1, cls) => el('rect', { x: mapU(z1), y: mapV(x0), width: z1 - z0, height: x1 - x0, class: cls });
-  el('rect', { x: -64, y: -56, width: 260, height: 271, class: 'm-bg' });
+  el('rect', { x: -64, y: -56, width: 274, height: 275, class: 'm-bg' });
   // sông phía nam (cùng đường cong với sông trong cảnh)
   {
     const top = [], bot = [];
@@ -1931,8 +1947,27 @@ function buildMap() {
   {
     // Làng Mây: đường đất, nhà, ruộng ngô, vườn rau, ao, chuồng trại
     const V = VILLAGE;
+    el('rect', { x: mapU(V.z1), y: mapV(V.x0), width: V.z1 - V.z0, height: V.x1 - V.x0, class: 'm-grass' }); // trong lũy tre
+    for (const P of V.paddy) rect(P.x0, P.x1, P.z0, P.z1, 'm-field');
+    rect(62, 73.5, -43, -31, 'm-stone'); // bến xe
     rect(V.road.x0, V.road.x1, V.road.z0, V.road.z1, 'm-stone');
+    rect(V.lane.x0, V.lane.x1, V.lane.z0, V.lane.z1, 'm-stone');
     rect(V.street.x0, V.street.x1, V.street.z0, V.street.z1, 'm-stone');
+    const YD = V.dinhYard;
+    rect(YD.x0, YD.x1, YD.z0, YD.z1, 'm-stone');
+    rect(V.dinh.x - V.dinh.hw, V.dinh.x + V.dinh.hw, V.dinh.z - V.dinh.hd, V.dinh.z + V.dinh.hd, 'm-hall');
+    el('circle', { cx: mapU(V.halfMoon.z + 2), cy: mapV(V.halfMoon.x), r: 3.2, class: 'm-water' });
+    rect(V.market.x0, V.market.x1, V.market.z0, V.market.z1, 'm-porch');
+    for (const S of V.marketSheds) rect(S.x - S.hw, S.x + S.hw, S.z - S.hd, S.z + S.hd, 'm-hall');
+    rect(V.schoolYard.x0, V.schoolYard.x1, V.schoolYard.z0, V.schoolYard.z1, 'm-porch');
+    rect(V.school.x - V.school.hw, V.school.x + V.school.hw + 1.8, V.school.z - V.school.hd, V.school.z + V.school.hd, 'm-hall');
+    rect(V.clinic.x - V.clinic.hw - 1.8, V.clinic.x + V.clinic.hw, V.clinic.z - V.clinic.hd, V.clinic.z + V.clinic.hd, 'm-hall');
+    rect(V.herbs.x0, V.herbs.x1, V.herbs.z0, V.herbs.z1, 'm-veg');
+    rect(164, 172, V.z1, 107, 'm-stone'); // bến nước
+    rect(V.tea.x - 1.8, V.tea.x + 1.8, V.tea.z - 1.6, V.tea.z + 0.9, 'm-porch');
+    rect(V.watch.x - 1.3, V.watch.x + 1.3, V.watch.z - 1.2, V.watch.z + 1.2, 'm-hall');
+    rect(V.gate.x - 1.3, V.gate.x + 1.3, V.gate.z - 5.6, V.gate.z - 1.7, 'm-wall');
+    rect(V.gate.x - 1.3, V.gate.x + 1.3, V.gate.z + 1.7, V.gate.z + 5.6, 'm-wall');
     rect(V.corn.x0, V.corn.x1, V.corn.z0, V.corn.z1, 'm-field');
     rect(V.veg.x0, V.veg.x1, V.veg.z0, V.veg.z1, 'm-veg');
     el('ellipse', { cx: mapU(V.pond.z), cy: mapV(V.pond.x), rx: V.pond.rz, ry: V.pond.rx, class: 'm-water' });
@@ -1995,7 +2030,14 @@ function buildMap() {
     ['veg', (VEG.x0 + VEG.x1) / 2, (VEG.z0 + VEG.z1) / 2, 'Vườn rau'],
     ['lahan', 15.6, 62, 'La Hán'],
     ['lahan', -15.6, 62, 'La Hán'],
-    ['village', VILLAGE.cx, -40, 'Làng Mây'],
+    ['village', 133, -40, 'Cổng làng'],
+    ['busstop', 68, -46, 'Bến xe'],
+    ['dinh', VILLAGE.dinh.x, VILLAGE.dinh.z, 'Đình làng'],
+    ['market', 191, -78.5, 'Chợ làng'],
+    ['school', 137, 70, 'Trường làng'],
+    ['clinic', 196, 70, 'Trạm xá'],
+    ['wharf', 160, 103, 'Bến nước'],
+    ['village', VILLAGE.cx + 18, 10, 'Làng Mây'],
   ];
   for (const [id, x, z, text] of labels) {
     const g = el('g', { class: 'm-place', role: 'button', tabindex: 0 });
@@ -2245,6 +2287,7 @@ function harvestTick() {
     return;
   }
   harvestRun.started = true;
+  if (riding()) dismount(true);
   if (faceX != null) player.faceRy = Math.atan2(faceX - player.pos.x, faceZ - player.pos.z);
   player.act('stoop');
   sound.bead();
@@ -2273,6 +2316,7 @@ function harvestTick() {
       toast(`Bạn đã hái ${tr.fruit} từ ${tr.name} — chú tiểu đang ra mang rổ quả vào cúng Phật`, 4200);
       sendNoviceForFruit(i);
     } else if (kind === 'village') {
+      if (i === 'drum') sound.drum();
       earn('village');
       toast(VILLAGE_TASKS[i].msg, 4200);
       // người làng ở gần chắp tay cảm ơn
@@ -2409,6 +2453,8 @@ const NOVICE_CHORES = [
 function villageSpot(k) {
   const t = VILLAGE_TASKS[k];
   if (t?.stand) return t.stand;
+  if (k === 'market') return marketSpot();
+  if (k === 'rice') return riceSpot();
   const r = VILLAGE[k];
   return [rnd(r.x0 + 1, r.x1 - 1), rnd(r.z0 + 1, r.z1 - 1)];
 }
@@ -2529,7 +2575,14 @@ const VILLAGER_DEFS = [
   { id: 'vl3', name: 'Chị Hai', home: 2, look: { shirt: '#b8433a', pants: '#1f1c1e', hat: 'non' } },
   { id: 'vl4', name: 'Anh Ba', home: 5, look: { shirt: '#3f5f7a', pants: '#2e2b29', hat: 'non' } },
   { id: 'vl5', name: 'Cô Út', home: 4, look: { shirt: '#d9c27a', pants: '#26221f', hat: 'non' } },
-  { id: 'vl6', name: 'Bé Tí', home: 7, kid: true, look: { shirt: '#e0e6ee', pants: '#3b5a8a', hat: 'hair', scale: 0.72 }, speed: 2.0 },
+  { id: 'vl6', name: 'Bé Tí', home: 7, kid: true, role: 'pupil', look: { shirt: '#e0e6ee', pants: '#3b5a8a', hat: 'hair', scale: 0.72 }, speed: 2.0 },
+  { id: 'vl7', name: 'Cô giáo Lan', home: 8, role: 'teacher', look: { shirt: '#f2efe6', pants: '#1d1b1e', hat: 'bun' }, speed: 1.5 },
+  { id: 'vl8', name: 'Ông lang Cả', home: 9, role: 'doctor', look: { shirt: '#3a3236', pants: '#2b2826', hat: 'khan' }, speed: 1.2 },
+  { id: 'vl9', name: 'Bà Năm bán rau', home: 10, role: 'vendor', look: { shirt: '#6b5a3a', pants: '#1d1b1e', hat: 'non' }, speed: 1.3 },
+  { id: 'vl10', name: 'Chú Bảy bán cá', home: 3, role: 'vendor', look: { shirt: '#4a6a5a', pants: '#2b2826', hat: 'non' } },
+  { id: 'vl11', name: 'Cụ Đồ', home: 6, role: 'elder', look: { shirt: '#e8e1cf', pants: '#e8e1cf', hat: 'khan' }, speed: 1.1 },
+  { id: 'vl12', name: 'Bé Na', home: 4, kid: true, role: 'pupil', look: { shirt: '#f2efe6', pants: '#3b5a8a', hat: 'bun', scale: 0.72 }, speed: 2.0 },
+  { id: 'vl13', name: 'Bé Bin', home: 8, kid: true, role: 'pupil', look: { shirt: '#e0e6ee', pants: '#2b2826', hat: 'hair', scale: 0.7 }, speed: 2.0 },
 ];
 const MONK_DEFS = [
   { id: 'su1', name: 'Thầy Minh Tâm', look: { shirt: '#8a5a2c', sash: '#5e3a1c', hat: 'bald' }, x: 3, z: 26 },
@@ -2624,8 +2677,10 @@ async function villagerLoop(a) {
   await wait(rnd(500, 4000));
   while (avatars.has(a.id)) {
     const token = (a.noviceTask = {});
-    if (Math.random() < (a.kid ? 0.1 : 0.22)) await villagerTemple(a, token);
-    else await pick(a.kid ? KID_CHORES : VILLAGE_CHORES)(a, token);
+    const r = Math.random();
+    if (r < (a.kid ? 0.08 : a.role ? 0.12 : 0.2)) await villagerTemple(a, token);
+    else if (a.role && r < 0.75) await pick(ROLE_CHORES[a.role])(a, token); // việc riêng: dạy học, bốc thuốc, bán hàng…
+    else await pick(a.kid ? KID_CHORES : Math.random() < 0.35 ? VILLAGE_CHORES2 : VILLAGE_CHORES)(a, token);
     a.holdBroom(false);
     a.holdBasket(null);
     await wait(rnd(1200, 3500));
@@ -2657,6 +2712,8 @@ const MONK_CHORES = [
     bubble(a, pick(['thăm hỏi gia đình bà con', 'thăm người ốm trong làng', 'chúc bà con mạnh khoẻ, bình an']), 4200);
     await wait(4500);
     if (a.noviceTask !== t) return;
+    if (Math.random() < 0.5 && !(await stayDo(a, t, VILLAGE.clinic.x - VILLAGE.clinic.hw - 2.4, VILLAGE.clinic.z + rnd(-3, 3), ['thăm người ốm ở trạm xá', 'tụng kinh cầu an cho người bệnh'], { face: [VILLAGE.clinic.x, VILLAGE.clinic.z], act: 'gassho' }))) return;
+    if (a.noviceTask !== t) return;
     if (!(await villageWork(a, t, pick(['corn', 'veg']), ['giúp bà con làm cỏ', 'giúp bà con tưới rau']))) return;
     await noviceGo(a, rnd(-5, 5), 29, t);
   },
@@ -2678,6 +2735,7 @@ function makeVillagers() {
     a.zone = 'out';
     a.home = def.home;
     a.kid = !!def.kid;
+    a.role = def.role;
     const y = yardOf(HOUSES[def.home]);
     a.placeAt(y.x + rnd(-1.5, 1.5), y.z + rnd(-2, 2), rnd(-Math.PI, Math.PI));
     villagers.push(a);
@@ -2693,6 +2751,7 @@ function makeVillagers() {
     villagers.push(a);
     monkLoop(a);
   }
+  makeShuttles();
 }
 // Phật tử giúp dân làng: bấm vào giếng, chuồng gà, chuồng heo, chuồng trâu, ruộng ngô, vườn rau, đống rơm
 function clickVillage(hit, obj) {
@@ -2711,6 +2770,16 @@ function clickVillage(hit, obj) {
     const h = HAYS[obj.userData.i];
     [fx, fz] = [h.x, h.z];
     [x, z] = [h.x, h.z + 1.6];
+  } else if (task === 'rice') {
+    // đứng trên mép đường đất, cúi xuống ô ruộng
+    x = clamp(hit.point.x, 82, 123);
+    z = hit.point.z < VILLAGE.road.z ? -34.6 : -31.4;
+    [fx, fz] = [x, hit.point.z];
+  } else if (task === 'market') {
+    [x, z] = [hit.point.x, clamp(hit.point.z, VILLAGE.market.z0 + 1, VILLAGE.market.z1 - 1)];
+    const s = VILLAGE.marketSheds.find((m) => Math.abs(z - m.z) < 4.5);
+    if (s) z = s.z;
+    [fx, fz] = [x, z + (hit.point.z > z ? 2 : -2)];
   } else {
     const r = VILLAGE[task];
     x = clamp(hit.point.x, r.x0 + 0.4, r.x1 - 0.4);
@@ -2722,6 +2791,308 @@ function clickVillage(hit, obj) {
   movePlayerTo(x, z);
   hideHint();
 }
+
+// ---------- Xe đạp, xích lô, xe ngựa: đi lại giữa chùa và Làng Mây ----------
+// Xe đạp: tự đạp, đỗ ở hai bến xe; lên xe rồi chạm đất để đạp tới đó, bấm "Xuống xe" (hoặc vào điện) để dựng xe lại.
+// Xích lô, xe ngựa: có bác xích lô / bác đánh xe chờ ở bến; bấm vào xe để chọn nơi đến, bác chở tới rồi quay về bến.
+const RIDE_STOPS = [
+  { id: 'temple', name: 'Bến xe chùa', x: 68.5, z: -38 },
+  { id: 'gate', name: 'Cổng làng', x: 134, z: -36.5 },
+  { id: 'dinh', name: 'Sân đình', x: 152, z: -66 },
+  { id: 'market', name: 'Chợ làng', x: 171.5, z: -78.5 },
+  { id: 'well', name: 'Giếng làng', x: 162, z: -27.5 },
+  { id: 'school', name: 'Trường làng', x: 163.5, z: 66 },
+  { id: 'clinic', name: 'Trạm xá', x: 172.5, z: 73 },
+  { id: 'wharf', name: 'Bến nước', x: 168, z: 98.5 },
+];
+const BIKE_SPEED = 6.5;
+const rideBtn = $('#btn-ride');
+const bikes = []; // { model, x, z, ry }
+const shuttles = []; // { kind, driver, home, busy }
+const bikeKindOf = (o) => (['bike', 'cyclo', 'cart'].includes(o?.userData?.kind) ? o.userData.kind : null);
+function parkBike(b, x, z, ry) {
+  Object.assign(b, { x, z, ry });
+  const md = b.model;
+  md.removeFromParent();
+  md.position.set(x, groundY(x, z), z);
+  md.rotation.set(0, ry, md.userData.lean ?? 0);
+  if (md.userData.stand) md.userData.stand.visible = true;
+  scene.add(md);
+  if (!world.pickables.includes(md)) world.pickables.push(md);
+}
+// hai xe đạp ở mỗi bến (màu khác nhau cho dễ nhận)
+{
+  const ST = VILLAGE.stations;
+  [[ST.temple.x - 3.5, ST.temple.z - 2.6, '#1c1b1d'], [ST.temple.x - 2.5, ST.temple.z - 2.6, '#6b2a22'], [ST.village.x - 2.6, ST.village.z - 2.2, '#2f4a3a'], [ST.village.x - 1.6, ST.village.z - 2.2, '#1c1b1d']].forEach(([x, z, c]) => {
+    const b = { model: makeVehicle('bike', { color: c }) };
+    b.model.traverse((o) => (o.castShadow = true));
+    bikes.push(b);
+    parkBike(b, x, z, 0.2);
+  });
+}
+const riding = () => (player.mount ? 'bike' : player.carrier ? player.carrier.rideKind : null);
+function showRideBtn() {
+  rideBtn.hidden = !riding();
+  rideBtn.textContent = player.carrier ? `Xuống ${VEHICLE_NAMES[player.carrier.rideKind]}` : 'Xuống xe đạp';
+}
+// lên xe đạp đang đỗ
+async function boardBike(b) {
+  if (riding()) return toast('Bạn đang đi xe rồi');
+  if (zoneOfA(player) !== 'out' || player.script) return toast('Ra ngoài sân rồi mới lên xe được');
+  const sx = b.x + Math.cos(b.ry) * 0.7, sz = b.z - Math.sin(b.ry) * 0.7;
+  harvestRun = null;
+  toast('Đi tới chỗ dựng xe đạp…', 2000);
+  const ok = await walkRoute(player, ...clampZone('out', sx, sz));
+  if (!ok || riding() || !bikes.includes(b)) return;
+  if (Math.hypot(player.pos.x - b.x, player.pos.z - b.z) > 2.5) return;
+  const i = world.pickables.indexOf(b.model);
+  if (i >= 0) world.pickables.splice(i, 1);
+  if (b.model.userData.stand) b.model.userData.stand.visible = false;
+  player.placeAt(b.x, b.z, b.ry);
+  player.setMount(b.model);
+  player.bike = b;
+  player.baseSpeed ??= player.speed;
+  player.speed = BIKE_SPEED;
+  showRideBtn();
+  sendMove();
+  toast('Bạn đã lên xe đạp — chạm đất để đạp tới đó, bấm "Xuống xe đạp" để dựng xe', 4200);
+}
+function leaveBike() {
+  const b = player.bike;
+  if (!b) return;
+  player.setMount(null);
+  player.bike = null;
+  player.speed = player.baseSpeed ?? 2.8;
+  // dựng xe bên cạnh, mình bước sang bên trái xe
+  const ry = player.ry;
+  parkBike(b, player.pos.x, player.pos.z, ry);
+  const [x, z] = clampZone('out', player.pos.x - Math.cos(ry) * 0.75, player.pos.z + Math.sin(ry) * 0.75);
+  player.placeAt(x, z, ry);
+}
+// xuống xe (xe đạp hay xích lô / xe ngựa đang chở mình)
+function dismount(silent = false) {
+  if (player.bike) {
+    leaveBike();
+    if (!silent) toast('Đã dựng xe đạp bên đường', 2200);
+  } else if (player.carrier) hopOff(silent ? null : 'Bạn xuống xe giữa đường — cảm ơn bác!');
+  showRideBtn();
+  sendMove();
+}
+rideBtn.addEventListener('click', () => dismount());
+
+// đặt mình đúng chỗ ngồi của khách trên xe (theo vị trí, hướng của bác tài)
+function seatOnCarrier() {
+  const d = player.carrier;
+  if (!d) return;
+  if (!avatars.has(d.id)) {
+    hopOff(null);
+    return;
+  }
+  const p = d.mount?.model.userData.passenger;
+  if (!p) return;
+  const s = Math.sin(d.ry), c = Math.cos(d.ry);
+  player.pos.set(d.pos.x + s * p.z + c * p.x, 0, d.pos.z + c * p.z - s * p.x);
+  player.ry = d.ry;
+  player.goal = null;
+  player.setPassenger(p.y - 0.04);
+  player.sync();
+}
+function hopOff(msg) {
+  const d = player.carrier;
+  player.carrier = null;
+  player.rideDest = null;
+  player.setPassenger(null);
+  if (d) {
+    // bước xuống phía bên phải xe
+    const ry = d.ry;
+    const [x, z] = clampZone('out', player.pos.x + Math.cos(ry) * 1.1, player.pos.z - Math.sin(ry) * 1.1);
+    player.placeAt(x, z, ry);
+    d.rideToken = null;
+    if (!d.homing) shuttleHome(d);
+  }
+  if (msg) toast(msg, 3200);
+  showRideBtn();
+}
+async function shuttleHome(d) {
+  d.homing = true;
+  await wait(4000);
+  if (!avatars.has(d.id) || player.carrier === d) return (d.homing = false);
+  d.noviceTask = {};
+  bubble(d, 'về bến chờ khách', 3000);
+  await walkRoute(d, d.home.x, d.home.z);
+  d.homing = false;
+  if (player.carrier !== d) d.faceRy = d.home.ry;
+}
+// mở bảng chọn nơi đến khi bấm vào xích lô / xe ngựa
+let rideFor = null;
+function openRide(d) {
+  if (player.carrier === d) return;
+  if (riding()) return toast('Bạn đang đi xe rồi — xuống xe trước đã');
+  if (d.rideToken || d.homing) return toast(`${d.name} đang bận chở khách, bạn chờ một chút nhé`);
+  rideFor = d;
+  $('#ride-title').textContent = `Đi ${VEHICLE_NAMES[d.rideKind]} cùng ${d.name}`;
+  const box = $('#ride-stops');
+  box.textContent = '';
+  const here = RIDE_STOPS.reduce((a, s) => (Math.hypot(s.x - d.pos.x, s.z - d.pos.z) < Math.hypot(a.x - d.pos.x, a.z - d.pos.z) ? s : a));
+  for (const s of RIDE_STOPS) {
+    if (s === here) continue;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'ghost';
+    b.textContent = s.name;
+    b.addEventListener('click', () => {
+      closeModal($('#modal-ride'));
+      takeShuttle(d, s);
+    });
+    box.append(b);
+  }
+  openModal('#modal-ride');
+}
+async function takeShuttle(d, stop) {
+  if (riding() || d.rideToken || zoneOfA(player) !== 'out' || player.script) return toast('Ra ngoài sân rồi mới lên xe được');
+  const token = (d.rideToken = {});
+  d.noviceTask = token; // bác tài thôi việc đang làm, đứng chờ khách
+  d.goal = null;
+  d.route = null;
+  bubble(d, pick(['Mời bạn lên xe!', 'Lên xe đi, bác chở cho!', 'Ngồi vững nhé!']), 3000);
+  // đi tới bên hông xe, chỗ ghế khách
+  const p = d.mount.model.userData.passenger;
+  const s = Math.sin(d.ry), c = Math.cos(d.ry);
+  const bx = d.pos.x + s * p.z + c * (p.x + 1.1), bz = d.pos.z + c * p.z - s * (p.x + 1.1);
+  harvestRun = null;
+  const ok = await walkRoute(player, ...clampZone('out', bx, bz));
+  if (!ok || d.rideToken !== token || riding()) {
+    if (d.rideToken === token) d.rideToken = null;
+    return;
+  }
+  player.carrier = d;
+  player.rideDest = stop;
+  seatOnCarrier();
+  showRideBtn();
+  sendMove();
+  toast(`${d.name} đang chở bạn tới ${stop.name}…`, 3600);
+  sound.init();
+  const arrived = await walkRoute(d, stop.x, stop.z);
+  if (d.rideToken !== token) return;
+  d.rideToken = null;
+  if (player.carrier !== d) return;
+  if (arrived) {
+    bubble(d, pick(['Tới nơi rồi, mời bạn xuống!', 'Đi cẩn thận nhé!']), 3200);
+    hopOff(`Đã tới ${stop.name} — cảm ơn ${d.name}!`);
+  } else hopOff(null);
+  sendMove();
+}
+// bác xích lô / bác đánh xe: chờ khách ở bến, thỉnh thoảng mời chào khi có người lại gần
+async function shuttleLoop(d) {
+  await wait(rnd(1000, 4000));
+  while (avatars.has(d.id)) {
+    await wait(rnd(7000, 14000));
+    if (!avatars.has(d.id) || d.rideToken || d.homing) continue;
+    if (Math.hypot(player.pos.x - d.pos.x, player.pos.z - d.pos.z) < 14 && !riding()) {
+      bubble(d, d.rideKind === 'cart' ? pick(['Xe ngựa đây, ai sang làng không?', 'Lên xe ngựa đi chợ làng nào!']) : pick(['Xích lô đây, đi đâu bác chở!', 'Xích lô đi Làng Mây đây!']), 3800);
+    }
+  }
+}
+const SHUTTLE_DEFS = [
+  { id: 'xl1', name: 'Bác Tư xích lô', kind: 'cyclo', st: 'temple', dx: -2.0, dz: 2.0, ry: -Math.PI / 2, look: { shirt: '#e8e1cf', pants: '#2b2826', hat: 'non' }, color: '#2f5a7a' },
+  { id: 'xn1', name: 'Bác Hai xe ngựa', kind: 'cart', st: 'temple', dx: 2.5, dz: -2.3, ry: -Math.PI / 2, look: { shirt: '#5a4632', pants: '#1d1b1e', hat: 'non' } },
+  { id: 'xl2', name: 'Chú Năm xích lô', kind: 'cyclo', st: 'village', dx: 1.0, dz: 1.8, look: { shirt: '#4a6a5a', pants: '#2b2826', hat: 'non' }, color: '#7a2a22' },
+  { id: 'xn2', name: 'Ông Ba xe ngựa', kind: 'cart', st: 'village', dx: 1.0, dz: -2.6, look: { shirt: '#3a3236', pants: '#2b2826', hat: 'khan' } },
+];
+function makeShuttles() {
+  shuttles.length = 0;
+  for (const def of SHUTTLE_DEFS) {
+    const st = VILLAGE.stations[def.st];
+    const d = addAvatar(new Avatar({ id: def.id, name: def.name, look: def.look, speed: def.kind === 'cart' ? 5.0 : 4.2 }));
+    d.zone = 'out';
+    d.rideKind = def.kind;
+    d.setMount(makeVehicle(def.kind, { color: def.color }));
+    d.home = { x: st.x + def.dx, z: st.z + def.dz, ry: def.ry ?? Math.PI / 2 };
+    d.placeAt(d.home.x, d.home.z, d.home.ry);
+    shuttles.push(d);
+    shuttleLoop(d);
+  }
+}
+// người chơi khác đang đi xe: gắn xe lên nhân vật của họ
+function setRemoteRide(a, kind) {
+  if ((a.rideKind ?? null) === (kind ?? null)) return;
+  a.rideKind = kind ?? null;
+  a.setMount(null);
+  a.setPassenger(null);
+  if (!kind) {
+    a.speed = 1.7;
+    return;
+  }
+  const md = makeVehicle(kind, { dummy: true });
+  if (kind === 'bike') {
+    a.setMount(md);
+    a.speed = BIKE_SPEED;
+  } else {
+    // ngồi ghế khách: dời xe về sau cho chỗ ngồi trùng với nhân vật
+    const p = md.userData.passenger;
+    a.root.add(md);
+    md.position.set(-p.x, -p.y, -p.z);
+    a.mount = { model: md, seatY: p.y, pose: 'sit' };
+    a.speed = kind === 'cart' ? 5.0 : 4.2;
+  }
+}
+
+// ---------- việc làm của những người làng mới: cô giáo, ông lang, người bán hàng, cụ đồ, học trò ----------
+function marketSpot() {
+  const s = pick(VILLAGE.marketSheds);
+  return [s.x + rnd(-s.hw + 2, s.hw - 2), s.z + rnd(-0.3, 0.3)];
+}
+function riceSpot() {
+  return [rnd(82, 123), Math.random() < 0.5 ? -34.6 : -31.4];
+}
+async function stayDo(a, t, x, z, words, { face = null, act = 'stoop', ms = rnd(3500, 6000) } = {}) {
+  if (!(await noviceGo(a, x, z, t))) return false;
+  if (face) a.faceRy = Math.atan2(face[0] - a.pos.x, face[1] - a.pos.z);
+  if (act) a.act(act);
+  bubble(a, pick(words), 3800);
+  await wait(ms);
+  return a.noviceTask === t;
+}
+const S0 = VILLAGE.school, C0 = VILLAGE.clinic, Q0 = VILLAGE.tea, D0 = VILLAGE.dinh, W0 = VILLAGE.wharf;
+const ROLE_CHORES = {
+  teacher: [
+    (a, t) => stayDo(a, t, S0.x + S0.hw + 2.4, S0.z + rnd(-7, 7), ['dạy các em tập đọc', 'giảng bài ở lớp vỡ lòng', 'chấm bài tập viết cho các em'], { face: [S0.x, S0.z], act: 'gassho' }),
+    async (a, t) => {
+      if (!(await stayDo(a, t, VILLAGE.drum.x + 1.3, VILLAGE.drum.z + 0.6, ['đánh trống vào lớp'], { face: [VILLAGE.drum.x, VILLAGE.drum.z], act: 'pull', ms: 1500 }))) return;
+      if (Math.hypot(player.pos.x - a.pos.x, player.pos.z - a.pos.z) < 40) sound.drum();
+      await wait(2500);
+    },
+    (a, t) => stayDo(a, t, 150 + rnd(-1, 1), 72, ['trông các em chơi ô ăn quan', 'dạy các em hát đồng dao'], { act: null }),
+  ],
+  doctor: [
+    (a, t) => stayDo(a, t, C0.x - C0.hw - 2.2, C0.z + rnd(-5, 5), ['bắt mạch cho người ốm', 'kê đơn thuốc nam', 'dặn bà con giữ ấm'], { face: [C0.x, C0.z], act: 'gassho' }),
+    (a, t) => stayDo(a, t, VILLAGE.racks.x + rnd(-1.5, 1.5), VILLAGE.racks.z + 1.6, ['trở nong thuốc phơi', 'phơi lá thuốc nam'], { face: [VILLAGE.racks.x, VILLAGE.racks.z] }),
+    (a, t) => stayDo(a, t, 190.2, 77.8, ['sắc thuốc cho người ốm', 'canh lửa ấm thuốc'], { face: [189.5, 77] }),
+    (a, t) => stayDo(a, t, rnd(VILLAGE.herbs.x0 + 1, VILLAGE.herbs.x1 - 1), rnd(VILLAGE.herbs.z0 + 1, VILLAGE.herbs.z1 - 1), ['hái lá tía tô, ngải cứu', 'tưới vườn thuốc nam']),
+  ],
+  vendor: [
+    (a, t) => stayDo(a, t, ...marketSpot(), ['bày rau ra sạp', 'mời khách mua hàng', 'cân gạo cho khách', 'bán mớ rau muống'], { act: null }),
+    (a, t) => stayDo(a, t, ...marketSpot(), ['gánh hàng ra chợ', 'xếp lại thúng mẹt'], { ms: rnd(2500, 4000) }),
+    (a, t) => stayDo(a, t, Q0.x + rnd(-1, 1), Q0.z + 1.4, ['nghỉ chân uống bát nước chè'], { face: [Q0.x, Q0.z], act: null }),
+  ],
+  elder: [
+    (a, t) => stayDo(a, t, Q0.x + rnd(-1, 1), Q0.z + 1.4, ['uống chè xanh, kể chuyện làng', 'đánh cờ tướng dưới gốc đa', 'đọc báo cho bà con nghe'], { face: [Q0.x, Q0.z], act: null, ms: rnd(6000, 9000) }),
+    (a, t) => stayDo(a, t, D0.x + rnd(-2, 2), D0.z + D0.hd + 1.6, ['thắp hương ở đình làng', 'trông coi việc đình'], { face: [D0.x, D0.z], act: 'bow' }),
+    (a, t) => stayDo(a, t, VILLAGE.watch.x + 2.2, VILLAGE.watch.z, ['gõ mõ điểm canh', 'ngồi chơi ở điếm canh'], { face: [VILLAGE.watch.x, VILLAGE.watch.z], act: null }),
+  ],
+  pupil: [
+    (a, t) => stayDo(a, t, S0.x + S0.hw + 2.0, S0.z + rnd(-8, 8), ['đi học ở trường làng', 'đọc bài to trong lớp'], { face: [S0.x, S0.z], act: null }),
+    (a, t) => stayDo(a, t, 148 + rnd(-0.8, 0.8), 73 + rnd(-2, 2), ['chơi ô ăn quan', 'nhảy lò cò', 'chơi đánh chuyền'], { ms: rnd(4000, 7000) }),
+    (a, t) => stayDo(a, t, D0.x + 9.5 + rnd(-2, 2), VILLAGE.dinhYard.z0 + 6, ['chơi đu ở sân đình', 'chơi rồng rắn lên mây'], { act: null }),
+  ],
+};
+// việc chung cho người lớn trong làng (thêm vào việc đồng áng, chăn nuôi sẵn có)
+const VILLAGE_CHORES2 = [
+  (a, t) => stayDo(a, t, ...marketSpot(), ['đi chợ mua mắm muối', 'mua mớ cá về nấu canh chua'], { act: null }),
+  (a, t) => stayDo(a, t, W0.x + rnd(-2.5, 2.5), W0.z + 1.4, ['giặt quần áo ở bến sông', 'gánh nước sông về tưới'], { face: [W0.x, W0.z + 6] }),
+  (a, t) => stayDo(a, t, ...riceSpot(), ['cấy lúa ngoài đồng', 'be bờ ruộng', 'tát nước vào ruộng'], { ms: rnd(4000, 6500) }),
+  (a, t) => stayDo(a, t, D0.x + rnd(-3, 3), D0.z + D0.hd + 1.8, ['thắp hương ở đình làng', 'quét sân đình'], { face: [D0.x, D0.z], act: 'bow' }),
+];
 
 function makeNovices() {
   novices.length = 0;
@@ -3346,6 +3717,7 @@ document.querySelectorAll('.actions button').forEach((b) => {
   b.addEventListener('click', () => {
     const act = b.dataset.act;
     skipIntro();
+    if (riding() && ['bow', 'incense', 'merit'].includes(act)) dismount(true);
     if (act === 'gassho') {
       const near = nearestPerson(6);
       doGassho(near);
@@ -3433,6 +3805,20 @@ function handleTap(x, y) {
   if (dogHit && (!firstHit || camera.position.distanceTo(dogHit.root.position) < firstHit.distance + 0.6)) {
     petDog(dogHit);
     return;
+  }
+  {
+    // bấm vào xe đạp đang dựng, hay xích lô / xe ngựa (cả bác tài) ở bến
+    let o = firstHit?.object;
+    while (o && !o.userData.kind) o = o.parent;
+    const bk = bikeKindOf(o);
+    const bike = bk === 'bike' && bikes.find((b) => b.model === o);
+    const drv = avatarHit?.rideKind && shuttles.includes(avatarHit) ? avatarHit : null;
+    if (bike && (!avatarHit || camera.position.distanceTo(avatarHit.pos) > firstHit.distance)) return boardBike(bike);
+    if (drv && (!firstHit || drv.pos.distanceTo(firstHit.point) < 3 || camera.position.distanceTo(drv.pos) < firstHit.distance)) return openRide(drv);
+    if (firstHit && !drv) {
+      const owner = shuttles.find((d) => d.mount?.model && o === d.mount.model);
+      if (owner) return openRide(owner);
+    }
   }
   if (avatarHit && (!firstHit || avatarHit.pos.distanceTo(firstHit.point) < 1.2 || camera.position.distanceTo(avatarHit.pos) < firstHit.distance)) {
     doGassho(avatarHit);
@@ -3666,7 +4052,7 @@ function hover(x, y) {
   let o = hit?.object;
   while (o && !o.userData.kind) o = o.parent;
   const k = o?.userData.kind;
-  canvas.classList.toggle('can-pick', k === 'seat' || k === 'bell' || k === 'drum' || k === 'merit' || k === 'broom' || k === 'field' || k === 'veg' || k === 'orchard' || k === 'tower' || k === 'greatbell' || k === 'zen' || k === 'zen-stair' || k === 'peak-stair' || k === 'lahan' || k === 'duyen' || ray.intersectObjects(rack.hitboxes(), false).length > 0 || !!pickAvatar() || !!pickDog());
+  canvas.classList.toggle('can-pick', k === 'seat' || k === 'bell' || k === 'drum' || k === 'merit' || k === 'broom' || k === 'field' || k === 'veg' || k === 'orchard' || k === 'tower' || k === 'greatbell' || k === 'zen' || k === 'zen-stair' || k === 'peak-stair' || k === 'lahan' || k === 'duyen' || k === 'village' || k === 'bike' || ray.intersectObjects(rack.hitboxes(), false).length > 0 || !!pickAvatar() || !!pickDog());
 }
 
 // Bàn phím (máy tính)
@@ -3731,7 +4117,9 @@ function keyMove(t) {
   const rx = Math.cos(cam.yaw), rz = -Math.sin(cam.yaw);
   const len = Math.hypot(f, s);
   if (player.script) return;
-  const nx = player.pos.x + ((fx * f + rx * s) / len) * 0.7, nz = player.pos.z + ((fz * f + rz * s) / len) * 0.7;
+  if (player.carrier) hopOff('Bạn xuống xe giữa đường — cảm ơn bác!');
+  const ahead = 0.7 * Math.max(1, player.speed / 2.8); // đạp xe thì nhìn xa hơn
+  const nx = player.pos.x + ((fx * f + rx * s) / len) * ahead, nz = player.pos.z + ((fz * f + rz * s) / len) * ahead;
   const loft = loftOf(player);
   const [x, z] = loft ? LOFTS[loft].clamp(nx, nz) : clampZone(zoneOfA(player), nx, nz);
   player.routeTo = null;
@@ -3794,7 +4182,7 @@ function updateCamera(dt) {
   camera.position.set(
     clamp(cam.target.x + Math.sin(cam.yaw) * cp * cam.curDist, high ? -19 : zenHigh ? -72 : outside ? -46 : -14.5, outside ? VILLAGE.x1 + 12 : 14.5), // phía đông tới hết Làng Mây
     clamp(cam.target.y + Math.sin(cam.curPitch) * cam.curDist, bellLoft ? BL.y + 0.8 : zenHigh ? ZL.y + 0.5 : peakHigh ? PEAK.top + 0.6 : 0.4, high ? TOWER.topY + 3.6 : bellLoft ? BL.y + 3.0 : inBell ? BL.base + 2.2 : zenHigh ? ZL.y + 24 : peakHigh ? PEAK.top + 26 : outside ? Math.max(22, cam.target.y + 9) : 9.4),
-    clamp(cam.target.z + Math.cos(cam.yaw) * cp * cam.curDist, outside ? -100 : -15.2, cam.maxZ),
+    clamp(cam.target.z + Math.cos(cam.yaw) * cp * cam.curDist, outside ? (player.pos.x > 100 ? -122 : -100) : -15.2, cam.maxZ),
   );
   camera.lookAt(cam.target);
 }
@@ -4352,9 +4740,10 @@ function frame() {
   keyMove(elapsed);
   for (const a of avatars.values()) {
     const arrived = a.update(dt);
-    if (zoneOfA(a) === 'out' && !a.seat && a.pos.z > -100) keepOutOfWater(a); // không đi xuyên hồ sen, giếng
+    if (zoneOfA(a) === 'out' && !a.seat && a.pos.z > -100 && !(a === player && player.carrier)) keepOutOfWater(a); // không đi xuyên hồ sen, giếng
     if (arrived && a === player) sendMove();
   }
+  seatOnCarrier(); // ngồi xích lô / xe ngựa: theo xe
   botsThink(elapsed);
   dogsThink(elapsed, dt);
   incenseRitual();

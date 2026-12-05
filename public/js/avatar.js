@@ -75,6 +75,10 @@ export class Avatar {
     this.time = 0;
     this.onArrive = null;
     this.wearing = false;
+    this.mount = null; // xe đang cưỡi: { model, seatY, pose: 'pedal' | 'sit' }
+    this.extraY = 0; // ngồi trên xe người khác chở (khách xích lô, xe ngựa): nâng lên bằng chỗ ngồi
+    this.rideSit = false;
+    this.pedalA = 0;
     const colors = look ? { robe: look.shirt, sash: look.sash ?? look.shirt, pants: look.pants } : novice ? { robe: '#c47a2b', sash: '#7a2618' } : ROBES[robe % ROBES.length];
     this.build(colors, skin ?? SKINS[Math.floor(Math.random() * SKINS.length)]);
     if (novice) this.root.scale.setScalar(0.82);
@@ -271,6 +275,27 @@ export class Avatar {
     this.incenseSticks.forEach((s, k) => (s.visible = n >= 3 || k === 1));
   }
 
+  // Lên xe: mô hình xe gắn dưới nhân vật (gốc xe ở mặt đất dưới yên); null = xuống xe
+  setMount(model) {
+    if (this.mount) this.mount.model.removeFromParent();
+    if (!model) {
+      this.mount = null;
+      this.sync();
+      return;
+    }
+    const u = model.userData;
+    this.mount = { model, seatY: u.seatY, pose: u.pose };
+    model.position.set(0, -u.seatY, 0);
+    model.rotation.set(0, 0, 0);
+    this.root.add(model);
+    this.sync();
+  }
+  // Ngồi làm khách trên xe (do main.js đặt vị trí theo xe mỗi khung hình)
+  setPassenger(y) {
+    this.rideSit = y != null;
+    this.extraY = y ?? 0;
+  }
+
   get moving() {
     return !!this.goal;
   }
@@ -327,6 +352,7 @@ export class Avatar {
   update(dt) {
     this.time += dt;
     let arrived = false;
+    let moved = 0;
     let wantRy = this.faceRy ?? (this.sitting ? (this.seatRy ?? Math.PI) : this.ry);
     if (this.goal) {
       const dx = this.goal.x - this.pos.x, dz = this.goal.z - this.pos.z;
@@ -344,13 +370,18 @@ export class Avatar {
         this.onArrive = null;
         cb?.();
       } else {
-        const step = Math.min(dist, this.speed * dt * Math.min(1, 0.4 + this.p.walk));
+        const step = Math.min(dist, this.speed * dt * (this.mount ? 1 : Math.min(1, 0.4 + this.p.walk)));
         this.pos.x += (dx / dist) * step;
         this.pos.z += (dz / dist) * step;
         wantRy = Math.atan2(dx, dz);
+        moved = step;
       }
     }
-    this.ry = dampAngle(this.ry, wantRy, 9, dt);
+    this.ry = dampAngle(this.ry, wantRy, this.mount ? 4 : 9, dt);
+    if (this.mount) {
+      this.mount.model.userData.tick?.(moved, this.time);
+      this.pedalA = this.mount.model.userData.crankAngle?.() ?? 0;
+    }
 
     let gT = 0, bT = 0, sT = 0, wT = 0, pT = 0, lT = 0;
     if (this.action) {
@@ -376,8 +407,8 @@ export class Avatar {
       }
     }
     const p = this.p;
-    p.walk = damp(p.walk, this.goal ? 1 : 0, 8, dt);
-    p.sit = damp(p.sit, this.sitting ? 1 : 0, 6, dt);
+    p.walk = damp(p.walk, this.goal && !this.mount ? 1 : 0, 8, dt);
+    p.sit = damp(p.sit, this.sitting || this.rideSit || this.mount?.pose === 'sit' ? 1 : 0, 6, dt);
     p.gassho = damp(p.gassho, gT, 7, dt);
     p.bow = damp(p.bow, bT, 3.5, dt);
     p.stoop = damp(p.stoop, sT, 5, dt);
@@ -396,9 +427,11 @@ export class Avatar {
     const p = this.p, t = this.time + this.seed;
     const bob = Math.abs(Math.sin(this.phase)) * 0.06 * p.walk;
     const [rx, rz] = Avatar.place(this.pos.x, this.pos.z); // chỗ vẽ thật (tầng 2 khu tự học dùng toạ độ ảo)
-    this.root.position.set(rx, Avatar.ground(this.pos.x, this.pos.z) + bob - 0.04 * p.sit, rz);
+    const lift = (this.mount?.seatY ?? 0) + this.extraY;
+    this.root.position.set(rx, Avatar.ground(this.pos.x, this.pos.z) + bob - 0.04 * p.sit + lift, rz);
     this.root.rotation.y = this.ry;
     this.root.rotation.z = Math.sin(this.phase) * 0.04 * p.walk;
+    const pedal = this.mount?.pose === 'pedal' ? this.mount.model.userData : null;
 
     this.skirt.scale.set(1 + 0.42 * p.sit, 1 - 0.48 * p.sit, 1 + 0.42 * p.sit);
     this.feet.forEach((f, i) => {
@@ -406,6 +439,12 @@ export class Avatar {
       f.position.z = 0.1 + Math.sin(this.phase + (i ? Math.PI : 0)) * 0.14 * p.walk + 0.22 * p.sit;
       f.position.x = s * (0.13 + 0.12 * p.sit);
       f.visible = p.sit < 0.6;
+      if (pedal) {
+        // hai bàn chân đặt trên pê-đan, quay theo đùi đĩa
+        const a = this.pedalA + (i ? Math.PI : 0);
+        f.position.set(s * 0.13, pedal.crankY + Math.sin(a) * 0.13, pedal.crankZ - Math.cos(a) * 0.13);
+        f.visible = true;
+      } else f.position.y = 0.04;
       const sole = this.soles?.[i];
       if (sole) {
         sole.position.set(f.position.x, 0, f.position.z - 0.02);
@@ -414,7 +453,7 @@ export class Avatar {
     });
 
     this.upper.position.y = 0.4 - 0.18 * p.sit;
-    this.upper.rotation.x = p.bow * mix(0.62, 0.95, p.sit) + p.stoop * 0.95 + 0.12 * p.wipe - 0.32 * p.lean + 0.1 * p.pull * (1 - p.lean);
+    this.upper.rotation.x = p.bow * mix(0.62, 0.95, p.sit) + p.stoop * 0.95 + 0.12 * p.wipe - 0.32 * p.lean + 0.1 * p.pull * (1 - p.lean) + (pedal ? 0.18 : 0);
     this.upper.scale.y = 1 + Math.sin(t * 1.7) * 0.012;
     this.head.rotation.x = 0.16 * p.sit * (1 - p.bow) + Math.sin(this.phase * 2) * 0.03 * p.walk;
     this.head.rotation.z = Math.sin(t * 0.4) * 0.04 * (1 - p.walk);
@@ -443,6 +482,11 @@ export class Avatar {
       // kéo dây chày: hai tay đưa ra trước nắm dây
       rx = mix(rx, -1.1 + 0.25 * p.lean, p.pull);
       rz = mix(rz, -s * 0.12, p.pull);
+      if (pedal) {
+        // hai tay nắm ghi-đông
+        rx = -1.25;
+        rz = -s * 0.15;
+      }
       arm.rotation.set(rx, 0, rz);
     }
   }

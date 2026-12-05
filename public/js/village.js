@@ -1,21 +1,28 @@
-// Làng Mây: ngôi làng bên kia dãy núi đá phía đông kênh. Dân làng ở nhà mái ngói / mái rạ, trồng ngô, trồng rau,
-// nuôi gà vịt, heo, trâu. Đường làng nối sang chùa qua cầu đá nhỏ trên kênh phía đông (sau vườn cây ăn trái).
+// Làng Mây: ngôi làng bên kia dãy núi đá phía đông kênh, dựng theo làng quê Bắc Bộ thời xưa:
+// lũy tre xanh bao quanh, cổng làng xây gạch mái ngói, cây đa đầu làng có quán nước, điếm canh, giếng làng,
+// đình làng có sân gạch và hồ bán nguyệt, chợ làng, trường làng, trạm xá với vườn thuốc nam, bến nước bên sông.
+// Dân làng ở nhà ba gian mái ngói / mái rạ, trồng ngô, trồng rau, nuôi gà vịt, heo, trâu.
+// Đường đất từ chùa sang làng xuyên qua cánh đồng lúa; có xe đạp, xích lô, xe ngựa đưa đón (xem vehicles.js).
 // Toạ độ dùng chung cho cảnh (world.js) và cho dân làng / người chơi đi lại (main.js).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as T from './textures.js';
+import { buildVillageExtras } from './village2.js';
 
 const GY = -0.36; // mặt đất ngoài sân (bằng PORCH.courtY)
 
 export const VILLAGE = {
-  x0: 133, x1: 205, z0: -47, z1: 57,
-  cx: 169, cz: 5,
-  road: { x0: 66, x1: 141, z0: -35, z1: -31, z: -33 }, // đường đất từ bãi cỏ sau vườn quả sang làng
+  x0: 124, x1: 212, z0: -104, z1: 96, // trong lũy tre (gấp đôi làng cũ: 72 × 104 m → 88 × 200 m)
+  cx: 168, cz: -4,
+  road: { x0: 66, x1: 131, z0: -35, z1: -31, z: -33 }, // đường đất từ bến xe sau dãy phòng học sang làng, xuyên cánh đồng lúa
   bridgeX: 76, // cầu đá nhỏ qua kênh phía đông
-  gate: { x: 138, z: -33 }, // cổng làng
-  street: { x0: 166, x1: 170, z0: -35, z1: 56 }, // đường giữa làng (bắc – nam)
+  gate: { x: 127, z: -33 }, // cổng làng (cửa vòm), nằm trên lũy tre phía tây
+  lane: { x0: 127, x1: 166, z0: -35, z1: -31 }, // đường gạch nghiêng từ cổng vào giữa làng
+  street: { x0: 166, x1: 170, z0: -100, z1: 104 }, // đường giữa làng (bắc – nam), cuối đường là bến nước
   well: { x: 157, z: -24, r: 1.05 }, // giếng làng
-  banyan: { x: 150, z: -41 }, // cây đa đầu làng
+  banyan: { x: 139, z: -46 }, // cây đa đầu làng
+  tea: { x: 147, z: -43 }, // quán nước chè xanh dưới gốc đa
+  watch: { x: 133, z: -25 }, // điếm canh cạnh cổng làng
   pond: { x: 190, z: -38, rx: 6.5, rz: 4.2 }, // ao vịt
   corn: { x0: 135, x1: 147, z0: -14, z1: 20 }, // ruộng ngô sau dãy nhà phía tây
   veg: { x0: 135, x1: 147, z0: 25, z1: 54 }, // vườn rau
@@ -23,36 +30,69 @@ export const VILLAGE = {
   pig: { x0: 194, x1: 202, z0: 0, z1: 8 }, // chuồng heo tường gạch thấp
   shed: { x: 198, z: 22, hw: 2.4, hd: 3.4 }, // chuồng trâu mái rạ
   pasture: { x0: 189, x1: 203, z0: 32, z1: 54 }, // bãi thả trâu
+  // ---- phần làng mở rộng ----
+  dinh: { x: 148, z: -86, hw: 9, hd: 5.2 }, // đình làng: năm gian, quay mặt về nam (mặt trước z = -80,8)
+  dinhYard: { x0: 136, x1: 160, z0: -79, z1: -62 }, // sân đình lát gạch
+  halfMoon: { x: 148, z: -61.5, r: 5.2 }, // hồ bán nguyệt trước sân đình (cạnh thẳng ở phía bắc)
+  market: { x0: 175, x1: 207, z0: -100, z1: -55 }, // chợ làng: hai dãy lều chợ, hàng ngồi giữa chợ
+  marketSheds: [{ x: 191, z: -91, hw: 13, hd: 3.4, thatch: false }, { x: 191, z: -66, hw: 13, hd: 3.4, thatch: true }],
+  school: { x: 136, z: 70, hw: 3.6, hd: 11 }, // trường làng: dãy ba lớp học quay mặt sang đông
+  schoolYard: { x0: 141, x1: 162, z0: 58, z1: 82 },
+  drum: { x: 141.6, z: 57.6 }, // trống trường ở đầu hiên
+  clinic: { x: 196, z: 70, hw: 3.4, hd: 8 }, // trạm xá: quay mặt sang tây
+  herbs: { x0: 185, x1: 207, z0: 81, z1: 92 }, // vườn thuốc nam
+  racks: { x: 184, z: 63 }, // giàn phơi thuốc (nong nia)
+  wharf: { x: 168, z: 104 }, // bến nước: bậc đá xuống sông
+  paddy: [{ x0: 81, x1: 124, z0: -46, z1: -36.5 }, { x0: 81, x1: 124, z0: -29.5, z1: -19 }], // ruộng lúa hai bên đường sang làng
+  // bến xe: xe đạp, xích lô, xe ngựa đỗ chờ
+  stations: {
+    temple: { x: 68, z: -39, name: 'Bến xe chùa' },
+    village: { x: 132, z: -39.5, name: 'Bến xe cổng làng' },
+  },
 };
-// 8 nếp nhà hai bên đường làng; face = 1: mặt nhà nhìn sang đông (ra đường), -1: nhìn sang tây
+// nếp nhà hai bên đường làng; face = 1: mặt nhà nhìn sang đông (ra đường), -1: nhìn sang tây
 export const HOUSES = [];
 for (const z of [-14, 6, 26, 46]) {
   HOUSES.push({ x: 155, z, face: 1 });
   HOUSES.push({ x: 181, z, face: -1 });
 }
+HOUSES.push({ x: 181, z: 66, face: -1 }, { x: 181, z: 86, face: -1 }, { x: 155, z: 89, face: 1 });
 // sân gạch trước nhà (chỗ dân làng về nhà), đống rơm ở góc sân
 export const yardOf = (h) => ({ x: h.x + h.face * 6.8, z: h.z });
 export const HAYS = HOUSES.map((h) => ({ x: h.x + h.face * 9.0, z: h.z - 3.4 }));
 
-// Vùng đi lại (thêm vào WALK_AREAS của chùa)
+// Vùng đi lại (thêm vào WALK_AREAS của chùa). Trong lũy tre chừa 2 m sát bụi tre.
 export const VILLAGE_WALK = [
   { minX: VILLAGE.road.x0, maxX: VILLAGE.road.x1, minZ: VILLAGE.road.z0, maxZ: VILLAGE.road.z1 }, // đường làng sang chùa
-  { minX: 134, maxX: 204, minZ: -46, maxZ: 56 }, // trong làng
+  { minX: 62, maxX: 73.5, minZ: -43, maxZ: -31 }, // bến xe phía chùa (sau dãy phòng học, trước cầu nhỏ qua kênh)
+  { minX: VILLAGE.x0 + 2, maxX: VILLAGE.x1 - 2, minZ: VILLAGE.z0 + 2, maxZ: VILLAGE.z1 - 2 }, // trong làng
+  { minX: 164.5, maxX: 171.5, minZ: VILLAGE.z1 - 3, maxZ: 106.5 }, // lối ra bến nước
 ];
 const rect = (x0, x1, z0, z1) => ({ minX: x0, maxX: x1, minZ: z0, maxZ: z1 });
 const houseRect = (h) => rect(h.x + (h.face > 0 ? -2.7 : -3.9), h.x + (h.face > 0 ? 3.9 : 2.7), h.z - 4.4, h.z + 4.4);
+const V0 = VILLAGE;
 // Chướng ngại để người không đi xuyên (dạng chữ nhật hoặc tròn / elip)
 export const VILLAGE_BLOCKS = [
   ...HOUSES.map(houseRect),
-  rect(VILLAGE.coop.x0, VILLAGE.coop.x1, VILLAGE.coop.z0, VILLAGE.coop.z1),
-  rect(VILLAGE.pig.x0 - 0.2, VILLAGE.pig.x1 + 0.2, VILLAGE.pig.z0 - 0.2, VILLAGE.pig.z1 + 0.2),
-  rect(VILLAGE.shed.x - VILLAGE.shed.hw - 0.3, VILLAGE.shed.x + VILLAGE.shed.hw + 0.3, VILLAGE.shed.z - VILLAGE.shed.hd - 0.3, VILLAGE.shed.z + VILLAGE.shed.hd + 0.3),
-  { x: VILLAGE.well.x, z: VILLAGE.well.z, r: 1.45 },
-  { x: VILLAGE.banyan.x, z: VILLAGE.banyan.z, r: 1.9 },
-  { x: VILLAGE.pond.x, z: VILLAGE.pond.z, rx: VILLAGE.pond.rx + 0.5, rz: VILLAGE.pond.rz + 0.5 },
+  rect(V0.coop.x0, V0.coop.x1, V0.coop.z0, V0.coop.z1),
+  rect(V0.pig.x0 - 0.2, V0.pig.x1 + 0.2, V0.pig.z0 - 0.2, V0.pig.z1 + 0.2),
+  rect(V0.shed.x - V0.shed.hw - 0.3, V0.shed.x + V0.shed.hw + 0.3, V0.shed.z - V0.shed.hd - 0.3, V0.shed.z + V0.shed.hd + 0.3),
+  { x: V0.well.x, z: V0.well.z, r: 1.45 },
+  { x: V0.banyan.x, z: V0.banyan.z, r: 2.6 }, // gốc đa và bệ gạch quanh gốc
+  { x: V0.pond.x, z: V0.pond.z, rx: V0.pond.rx + 0.5, rz: V0.pond.rz + 0.5 },
   ...HAYS.map((p) => ({ x: p.x, z: p.z, r: 1.15 })),
-  { x: VILLAGE.gate.x, z: VILLAGE.gate.z - 2.9, r: 0.7 },
-  { x: VILLAGE.gate.x, z: VILLAGE.gate.z + 2.9, r: 0.7 },
+  { x: V0.gate.x, z: V0.gate.z - 3.9, r: 1.6 }, // hai cánh tường cổng làng
+  { x: V0.gate.x, z: V0.gate.z + 3.9, r: 1.6 },
+  rect(V0.tea.x - 1.9, V0.tea.x + 1.9, V0.tea.z - 1.7, V0.tea.z + 0.6), // quán nước (chõng tre, ấm chè ở phía trong)
+  rect(V0.watch.x - 1.6, V0.watch.x + 1.6, V0.watch.z - 1.5, V0.watch.z + 1.5), // điếm canh
+  rect(V0.dinh.x - V0.dinh.hw - 0.4, V0.dinh.x + V0.dinh.hw + 0.4, V0.dinh.z - V0.dinh.hd - 0.4, V0.dinh.z + V0.dinh.hd + 0.2), // đình
+  { x: V0.halfMoon.x, z: V0.halfMoon.z + 0.6, rx: V0.halfMoon.r + 0.5, rz: 3.4 }, // hồ bán nguyệt
+  rect(V0.school.x - V0.school.hw - 0.3, V0.school.x + V0.school.hw + 1.6, V0.school.z - V0.school.hd - 0.3, V0.school.z + V0.school.hd + 0.3),
+  rect(V0.clinic.x - V0.clinic.hw - 1.6, V0.clinic.x + V0.clinic.hw + 0.3, V0.clinic.z - V0.clinic.hd - 0.3, V0.clinic.z + V0.clinic.hd + 0.3),
+  rect(V0.racks.x - 2.4, V0.racks.x + 2.4, V0.racks.z - 1.0, V0.racks.z + 1.0), // giàn phơi thuốc
+  { x: V0.drum.x, z: V0.drum.z, r: 0.8 },
+  // sạp hàng trong hai dãy lều chợ (lối đi giữa sạp)
+  ...V0.marketSheds.flatMap((s) => [-1, 1].map((k) => rect(s.x - s.hw + 1, s.x + s.hw - 1, s.z + k * 2.0 - 0.7, s.z + k * 2.0 + 0.7))),
 ];
 // Cùng các chướng ngại đó ở dạng elip — để tìm đường vòng qua
 export const VILLAGE_ROUND = VILLAGE_BLOCKS.map((o) =>
@@ -60,16 +100,32 @@ export const VILLAGE_ROUND = VILLAGE_BLOCKS.map((o) =>
     ? { x: (o.minX + o.maxX) / 2, z: (o.minZ + o.maxZ) / 2, rx: ((o.maxX - o.minX) / 2) * 1.2, rz: ((o.maxZ - o.minZ) / 2) * 1.2 }
     : o,
 );
+// Mặt nước trong làng (người đi lại bị đẩy ra mép)
+export const VILLAGE_WATER = [
+  { x: V0.pond.x, z: V0.pond.z, rx: V0.pond.rx + 0.5, rz: V0.pond.rz + 0.5 },
+  { x: V0.halfMoon.x, z: V0.halfMoon.z + 0.6, rx: V0.halfMoon.r + 0.5, rz: 3.4 },
+];
 
 // Việc Phật tử giúp dân làng: chỗ đứng, hướng nhìn, lời báo khi làm xong
 export const VILLAGE_TASKS = {
-  well: { stand: [VILLAGE.well.x, VILLAGE.well.z + 1.7], face: [VILLAGE.well.x, VILLAGE.well.z], msg: 'Bạn đã múc nước giếng, gánh đầy chum giúp bà con' },
-  coop: { stand: [VILLAGE.coop.x0 - 1.0, -14], face: [198, -14], msg: 'Bạn đã cho gà ăn, nhặt trứng giúp bà con' },
-  pig: { stand: [VILLAGE.pig.x0 - 1.2, 4], face: [198, 4], msg: 'Bạn đã nấu cám, cho heo ăn giúp bà con' },
-  shed: { stand: [VILLAGE.shed.x - VILLAGE.shed.hw - 1.2, VILLAGE.shed.z], face: [VILLAGE.shed.x, VILLAGE.shed.z], msg: 'Bạn đã cắt cỏ, cho trâu ăn giúp bà con' },
+  well: { stand: [V0.well.x, V0.well.z + 1.7], face: [V0.well.x, V0.well.z], msg: 'Bạn đã múc nước giếng, gánh đầy chum giúp bà con' },
+  coop: { stand: [V0.coop.x0 - 1.0, -14], face: [198, -14], msg: 'Bạn đã cho gà ăn, nhặt trứng giúp bà con' },
+  pig: { stand: [V0.pig.x0 - 1.2, 4], face: [198, 4], msg: 'Bạn đã nấu cám, cho heo ăn giúp bà con' },
+  shed: { stand: [V0.shed.x - V0.shed.hw - 1.2, V0.shed.z], face: [V0.shed.x, V0.shed.z], msg: 'Bạn đã cắt cỏ, cho trâu ăn giúp bà con' },
   corn: { msg: 'Bạn đã nhổ cỏ, vun gốc ruộng ngô giúp bà con' },
   veg: { msg: 'Bạn đã tưới rau giúp bà con trong làng' },
   hay: { msg: 'Bạn đã phụ bà con chất rơm cho gọn' },
+  tea: { stand: [V0.tea.x, V0.tea.z + 1.6], face: [V0.tea.x, V0.tea.z], msg: 'Bạn đã pha ấm chè xanh mời các cụ ngồi nghỉ dưới gốc đa đầu làng' },
+  watch: { stand: [V0.watch.x + 2.2, V0.watch.z], face: [V0.watch.x, V0.watch.z], msg: 'Bạn đã quét dọn điếm canh, thay dầu đèn giúp bác tuần làng' },
+  dinh: { stand: [V0.dinh.x, V0.dinh.z + V0.dinh.hd + 1.6], face: [V0.dinh.x, V0.dinh.z], msg: 'Bạn đã quét sân đình, thắp nén hương tưởng nhớ Thành hoàng làng' },
+  market: { msg: 'Bạn đã giúp bà con gánh hàng ra chợ, bày rau quả lên sạp' },
+  school: { stand: [V0.school.x + V0.school.hw + 2.6, V0.school.z], face: [V0.school.x, V0.school.z], msg: 'Bạn đã dạy các em nhỏ tập đọc, tập viết trong lớp học' },
+  drum: { stand: [V0.drum.x + 1.3, V0.drum.z + 0.6], face: [V0.drum.x, V0.drum.z], msg: 'Bạn đã đánh trống trường — tùng, tùng, tùng… các em vào lớp' },
+  clinic: { stand: [V0.clinic.x - V0.clinic.hw - 2.6, V0.clinic.z], face: [V0.clinic.x, V0.clinic.z], msg: 'Bạn đã phụ ông lang sắc thuốc nam, thăm hỏi người ốm' },
+  racks: { stand: [V0.racks.x, V0.racks.z + 1.8], face: [V0.racks.x, V0.racks.z], msg: 'Bạn đã trở thuốc nam trên nong nia cho khô đều' },
+  herbs: { msg: 'Bạn đã nhổ cỏ, hái lá thuốc trong vườn thuốc nam giúp ông lang' },
+  wharf: { stand: [V0.wharf.x - 1.2, V0.wharf.z + 1.4], face: [V0.wharf.x - 1.2, V0.wharf.z + 5], msg: 'Bạn đã giúp bà con giặt giũ, gánh nước ở bến sông' },
+  rice: { msg: 'Bạn đã cấy lúa, be bờ ruộng giúp bà con ngoài đồng' },
 };
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -81,7 +137,7 @@ export function buildVillage({ scene, std, groundMat, POFF, updaters, nightHooks
   const stat = new THREE.Group();
   scene.add(stat);
   staticRoots.push(stat);
-  const m = (geo, mat, x, y, z, parent = stat, cast = true) => {
+  const m = (geo, mat, x = 0, y = 0, z = 0, parent = stat, cast = true) => {
     const o = new THREE.Mesh(geo, mat);
     o.position.set(x, y, z);
     o.castShadow = cast;
@@ -137,8 +193,8 @@ export function buildVillage({ scene, std, groundMat, POFF, updaters, nightHooks
   // ---- đường làng, cầu đá nhỏ qua kênh, cổng làng ----
   const R = V.road;
   flat(V.bridgeX - 3.2 - R.x0, R.z1 - R.z0, dirt, (R.x0 + V.bridgeX - 3.2) / 2, R.z);
-  flat(V.street.x1 - (V.bridgeX + 3.2), R.z1 - R.z0, dirt, (V.bridgeX + 3.2 + V.street.x1) / 2, R.z);
-  flat(V.street.x1 - V.street.x0, V.street.z1 - V.street.z0, dirt, (V.street.x0 + V.street.x1) / 2, (V.street.z0 + V.street.z1) / 2, GY + 0.025);
+  flat(V.gate.x - (V.bridgeX + 3.2), R.z1 - R.z0, dirt, (V.bridgeX + 3.2 + V.gate.x) / 2, R.z);
+  flat(11.5, 12, dirt, 67.75, -37, GY + 0.018); // bãi đất bến xe phía chùa
   // lối nhỏ ra giếng, ra ao, ra chuồng trại phía sau dãy nhà đông
   flat(2, 8, dirt, V.well.x, -28.5);
   flat(18, 2, dirt, 179, -33, GY + 0.022);
@@ -150,26 +206,6 @@ export function buildVillage({ scene, std, groundMat, POFF, updaters, nightHooks
     bx(5.6, 0.12, 0.16, M.stone, V.bridgeX, GY + 0.82, R.z + s * 1.72);
     for (const dx of [-2.6, -0.9, 0.9, 2.6]) bx(0.2, 0.55, 0.2, M.stone, V.bridgeX + dx, GY + 0.57, R.z + s * 1.72);
   }
-  {
-    // cổng làng: hai trụ gạch, xà ngang, mái ngói nhỏ, biển tên hai mặt
-    const G = V.gate;
-    for (const s of [-1, 1]) {
-      bx(0.9, 4.0, 0.9, M.wallB, G.x, GY + 2.0, G.z + s * 2.9);
-      bx(1.1, 0.25, 1.1, M.stone, G.x, GY + 4.12, G.z + s * 2.9);
-    }
-    bx(0.55, 0.55, 6.7, M.wallB, G.x, GY + 3.75, G.z);
-    for (const s of [-1, 1]) {
-      const r = bx(1.0, 0.12, 7.6, M.tile, G.x + s * 0.42, GY + 4.38, G.z);
-      r.rotation.z = -s * 0.55;
-    }
-    bx(0.18, 0.2, 7.8, M.ridge, G.x, GY + 4.62, G.z);
-    const signMat = new THREE.MeshStandardMaterial({ map: T.boardTexture(['LÀNG MÂY'], { w: 1024, h: 230, size: 120 }), roughness: 0.45 });
-    for (const s of [-1, 1]) {
-      const p = m(new THREE.PlaneGeometry(3.0, 0.68), signMat, G.x + s * 0.29, GY + 3.75, G.z, stat, false);
-      p.rotation.y = s * Math.PI / 2;
-    }
-  }
-
   const bananaLeafMat = std('#6aa83c', { roughness: 0.6, side: THREE.DoubleSide, map: T.bananaLeafTex(), alphaTest: 0.5 });
   const bananaLeafGeo = (() => {
     const g = new THREE.PlaneGeometry(0.6, 1.8, 1, 8).rotateX(-Math.PI / 2).translate(0, 0, 0.9);
@@ -188,7 +224,7 @@ export function buildVillage({ scene, std, groundMat, POFF, updaters, nightHooks
     g.position.set(H.x, GY, H.z);
     g.rotation.y = H.face > 0 ? 0 : Math.PI;
     stat.add(g);
-    const kind = ['Y', 'W', 'Y', 'B', 'W', 'Y', 'B', 'W'][i];
+    const kind = ['Y', 'W', 'Y', 'B', 'W', 'Y', 'B', 'W', 'Y', 'B', 'W'][i % 11];
     const wallM = M['wall' + kind], gableM = M.gable[kind];
     const thatch = i % 3 === 2;
     const W = 8, y0 = 0.35, ye = 2.9, xr = 0.6, half = 3.6, rise = 2.1;
@@ -296,30 +332,6 @@ export function buildVillage({ scene, std, groundMat, POFF, updaters, nightHooks
     m(new THREE.ConeGeometry(1.0, 1.25, 12), M.straw, 0, 1.92, 0, g);
     m(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 5), M.wood, 0, 2.7, 0, g);
   });
-
-  // ---- cây đa đầu làng, ghế đá dưới gốc ----
-  {
-    const B = V.banyan;
-    cy(0.85, 1.35, 4.6, M.trunk, B.x, GY + 2.3, B.z, stat, 10);
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * Math.PI * 2;
-      const r = cy(0.12, 0.3, 1.6, M.trunk, B.x + Math.cos(a) * 1.1, GY + 0.5, B.z + Math.sin(a) * 1.1, stat, 6);
-      r.rotation.set(Math.sin(a) * 0.8, 0, -Math.cos(a) * 0.8);
-    }
-    for (let k = 0; k < 9; k++) {
-      const a = (k / 9) * Math.PI * 2, d = k === 0 ? 0 : 3.2 + (k % 2) * 1.2;
-      const c = m(new THREE.IcosahedronGeometry(3.4 - (k % 3) * 0.5, 1), k % 2 ? M.leaf : M.leaf2, B.x + Math.cos(a) * d, GY + 6.6 + (k % 3) * 0.7, B.z + Math.sin(a) * d);
-      c.scale.y = 0.7;
-    }
-    for (let k = 0; k < 10; k++) {
-      const a = k * 2.4, d = 2.5 + (k % 3);
-      cy(0.03, 0.03, 3.4, M.trunk, B.x + Math.cos(a) * d, GY + 3.6, B.z + Math.sin(a) * d, stat, 4); // rễ phụ thả xuống
-    }
-    for (const dz of [3.4, -3.4]) {
-      bx(2.2, 0.12, 0.6, M.stone, B.x, GY + 0.48, B.z + dz);
-      for (const dx of [-0.8, 0.8]) bx(0.2, 0.42, 0.5, M.stone, B.x + dx, GY + 0.21, B.z + dz);
-    }
-  }
 
   // ---- giếng làng: thành gạch, mặt nước tối, giá gỗ có gàu ----
   {
@@ -470,10 +482,13 @@ export function buildVillage({ scene, std, groundMat, POFF, updaters, nightHooks
     flat(S.hw * 2 + 0.6, S.hd * 2 + 0.6, M.mud, S.x, S.z, GY + 0.03, g).castShadow = false;
   }
 
+  // ---- cổng làng, lũy tre, cây đa, quán nước, điếm canh, đình, chợ, trường, trạm xá, bến nước, đồng lúa ----
+  buildVillageExtras({ scene, std, groundMat, POFF, updaters, nightHooks, stat, pickables, pickGroup, m, bx, cy, flat, M, dirt, brick, GY, smokeSpots, lodAdd, T, VILLAGE: V });
+
   // ---- gà, vịt, heo, trâu đi lại; khói bếp ----
   const anim = new THREE.Group();
   scene.add(anim);
-  lodAdd(anim, V.cx, V.cz, 150); // ở xa làng thì không vẽ, không cập nhật
+  lodAdd(anim, V.cx, V.cz, 175); // ở xa làng thì không vẽ, không cập nhật
   const animalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const wanderers = [];
   const add = (geo, x, z, area, speed, kind, y = GY) => {

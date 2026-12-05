@@ -850,3 +850,9 @@ body.datrong #scene { position: fixed; inset: 0; width: 100%; height: 100%; disp
 .dt-card p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
 .dt-card .btn-primary { width: 100%; }
 body.datrong .brand { text-decoration: none; color: var(--text); gap: 8px; padding: 0 16px; }
+
+/* Đi xe đạp, xích lô, xe ngựa ở Làng Mây */
+.ride-btn { margin-top: 6px; }
+.ride-btn[hidden] { display: none; }
+.ride-stops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.ride-stops button { min-height: 42px; }

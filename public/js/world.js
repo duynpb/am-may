@@ -363,7 +363,7 @@ export function buildWorld(renderer, { quality = 'high' } = {}) {
     // phông núi xa: đặt ngoài hai dòng kênh (x = -47,5 và 76) và bên kia sông, để không đè lên kênh khi nhìn từ trên cao
     const d = 125 + i * 28;
     // phía đông lùi ra sau Làng Mây
-    for (const [x, z, ry] of [[246 + i * 6, 0, -Math.PI / 2], [-d, 0, Math.PI / 2], [0, d + 85, Math.PI]]) {
+    for (const [x, z, ry] of [[262 + i * 6, 0, -Math.PI / 2], [-d, 0, Math.PI / 2], [0, d + 85, Math.PI]]) {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(420, 80), mat);
       p.position.set(x, 18 - i * 3, z);
       p.rotation.y = ry;
@@ -2218,7 +2218,7 @@ export function buildWorld(renderer, { quality = 'high' } = {}) {
       // chừa chỗ cho hai kênh, cầu và khu mới bên kia sông
       // chừa chỗ cho Làng Mây và đường đất sang làng (vẫn rút số ngẫu nhiên để các núi khác giữ nguyên chỗ)
       const nearRect = (x0, x1, z0, z1) => Math.hypot(x - Math.min(Math.max(x, x0), x1), z - Math.min(Math.max(z, z0), z1)) < r * 1.2 + 1;
-      if (nearRect(VILLAGE.x0, VILLAGE.x1, VILLAGE.z0, VILLAGE.z1) || nearRect(78, VILLAGE.x0, VILLAGE.road.z0, VILLAGE.road.z1)) {
+      if (nearRect(VILLAGE.x0, VILLAGE.x1, VILLAGE.z0, VILLAGE.z1) || nearRect(60, VILLAGE.x0, -47, -18) || nearRect(160, 180, VILLAGE.z1, 112)) {
         rr();
         rr();
         continue;
@@ -2236,11 +2236,12 @@ export function buildWorld(renderer, { quality = 'high' } = {}) {
     });
     // dãy núi đá sau lưng Làng Mây (phía đông): núi thật thay cho tấm phông khi đứng gần
     for (let k = 0; k < 10; k++) {
-      const z = -125 + k * 28 + rr() * 8, x = 224 + rr() * 16;
+      // lùi ra sau lũy tre phía đông của làng (làng mở rộng tới x = 212)
+      const z = -125 + k * 28 + rr() * 8, x = 238 + rr() * 10;
       const m = new THREE.Mesh(geos[k % 3], karstM);
       m.position.set(x, GY - 1, z);
       m.rotation.y = rr() * 6.28;
-      m.scale.set(13 + rr() * 8, 38 + rr() * 34, 12 + rr() * 8);
+      m.scale.set(11 + rr() * 6, 38 + rr() * 34, 11 + rr() * 6);
       scene.add(m);
     }
     // ---------- Làng Mây bên kia dãy núi đá phía đông ----------
